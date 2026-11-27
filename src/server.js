@@ -5,6 +5,7 @@ import pool from "./config/database.js";
 import menuRoutes from "./routers/menuRoutes.js";
 import orderRoutes from "./routers/orderRoutes.js";
 import authRoutes from "./routers/authRoutes.js";
+import adminRoutes from "./routers/adminRoutes.js";
 
 dotenv.config();
 
@@ -17,6 +18,7 @@ app.use(express.json());
 app.use("/api/menu", menuRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
 
 
 // test database connection
