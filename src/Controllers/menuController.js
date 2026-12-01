@@ -1,14 +1,52 @@
-
 import pool from "../config/database.js";
+import redisClient from "../config/redis.js";
 
-// GET semua menu
+// Menghapus cache daftar menu dan detail menu
+export const invalidateMenuCache = async (id = null) => {
+  await redisClient.del("menu:all");
+
+  if (id !== null) {
+    await redisClient.del(`menu:${id}`);
+  }
+};
+
+// GET semua menu dengan Redis Cache
 export const getMenus = async (req, res) => {
   try {
+    const cacheKey = "menu:all";
+
+    // 1. Periksa apakah data tersedia di Redis
+    const cachedMenus = await redisClient.get(cacheKey);
+
+    if (cachedMenus) {
+      console.log("Cache HIT: Mengambil menu dari Redis");
+
+      res.set("X-Cache", "HIT");
+
+      return res.status(200).json({
+        success: true,
+        data: JSON.parse(cachedMenus),
+      });
+    }
+
+    // 2. Jika tidak ada, ambil dari PostgreSQL
+    console.log("Cache MISS: Mengambil menu dari PostgreSQL");
+
     const result = await pool.query(
       "SELECT * FROM menu_items ORDER BY id ASC"
     );
 
-    res.status(200).json({
+    // 3. Simpan data ke Redis selama 60 detik
+    await redisClient.setEx(
+      cacheKey,
+      60,
+      JSON.stringify(result.rows)
+    );
+
+    // 4. Kirim data ke frontend
+    res.set("X-Cache", "MISS");
+
+    return res.status(200).json({
       success: true,
       data: result.rows,
     });
@@ -16,17 +54,37 @@ export const getMenus = async (req, res) => {
   } catch (error) {
     console.error("Error mengambil menu:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Gagal mengambil data menu",
     });
   }
 };
 
-// GET menu berdasarkan ID
+
+
+// GET menu berdasarkan ID dengan Redis Cache
 export const getMenuById = async (req, res) => {
   try {
     const { id } = req.params;
+    const cacheKey = `menu:${id}`;
+
+    // 1. Periksa Redis
+    const cachedMenu = await redisClient.get(cacheKey);
+
+    if (cachedMenu) {
+      console.log(`Cache HIT: Menu ${id} dari Redis`);
+
+      res.set("X-Cache", "HIT");
+
+      return res.status(200).json({
+        success: true,
+        data: JSON.parse(cachedMenu),
+      });
+    }
+
+    // 2. Ambil dari PostgreSQL jika cache kosong
+    console.log(`Cache MISS: Menu ${id} dari PostgreSQL`);
 
     const result = await pool.query(
       "SELECT * FROM menu_items WHERE id = $1",
@@ -40,20 +98,30 @@ export const getMenuById = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    // 3. Simpan ke Redis selama 60 detik
+    await redisClient.setEx(
+      cacheKey,
+      60,
+      JSON.stringify(result.rows[0])
+    );
+
+    res.set("X-Cache", "MISS");
+
+    return res.status(200).json({
       success: true,
       data: result.rows[0],
     });
 
   } catch (error) {
-    console.error(error);
+    console.error("Error mengambil detail menu:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Gagal mengambil detail menu",
     });
   }
 };
+
 
 // CREATE MENU
 export const createMenu = async (req, res) => {
@@ -98,6 +166,8 @@ export const createMenu = async (req, res) => {
         imageName,
       ]
     );
+      await invalidateMenuCache();
+
 
     return res.status(201).json({
       success: true,
@@ -175,6 +245,7 @@ export const updateMenu = async (req, res) => {
         id,
       ]
     );
+    await invalidateMenuCache();
 
     return res.status(200).json({
       success: true,
@@ -201,6 +272,7 @@ export const deleteMenu = async (req, res) => {
       "DELETE FROM menu_items WHERE id = $1 RETURNING *",
       [id]
     );
+    await invalidateMenuCache(id);
 
     if (result.rows.length === 0) {
       return res.status(404).json({

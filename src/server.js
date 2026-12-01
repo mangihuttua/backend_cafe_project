@@ -6,6 +6,7 @@ import menuRoutes from "./routers/menuRoutes.js";
 import orderRoutes from "./routers/orderRoutes.js";
 import authRoutes from "./routers/authRoutes.js";
 import adminRoutes from "./routers/adminRoutes.js";
+import { connectRedis } from "./config/redis.js";
 
 dotenv.config();
 
@@ -38,8 +39,17 @@ app.get("/", (req, res) => {
   });
 });
 
+
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server berjalan di http://localhost:${PORT}`);
-});
+const startServer = async () => {
+  // Menghubungkan Redis
+  await connectRedis();
+
+  // Menjalankan Express
+  app.listen(PORT, () => {
+    console.log(`Server berjalan di http://localhost:${PORT}`);
+  });
+};
+
+startServer();
