@@ -40,16 +40,15 @@ app.get("/", (req, res) => {
 });
 
 
+
+
 const PORT = process.env.PORT || 5000;
 
-const startServer = async () => {
-  // Menghubungkan Redis
-  await connectRedis();
+// Jalankan Express terlebih dahulu
+app.listen(PORT, () => {
+  console.log(`Server berjalan di http://localhost:${PORT}`);
+});
 
-  // Menjalankan Express
-  app.listen(PORT, () => {
-    console.log(`Server berjalan di http://localhost:${PORT}`);
-  });
-};
+// Hubungkan Redis secara terpisah
+connectRedis();
 
-startServer();
