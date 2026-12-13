@@ -44,9 +44,9 @@ app.get("/", (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
-// Jalankan Express terlebih dahulu
-app.listen(PORT, () => {
-  console.log(`Server berjalan di http://localhost:${PORT}`);
+// Jalankan Express
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server berjalan pada port ${PORT}`);
 });
 
 // Hubungkan Redis secara terpisah
